@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Coast GP — a top-down arcade racer</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #05080f; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f5f6fa; }
+  #stage { position: relative; width: 100vw; height: 100vh; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+
+  /* ---- HUD ---- */
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  .hud-box { position: absolute; background: rgba(8, 12, 20, 0.66);
+    border: 1px solid rgba(34, 230, 255, 0.35); border-radius: 12px;
+    padding: 10px 16px; backdrop-filter: blur(2px); }
+  #hud-lap { top: 16px; left: 16px; font-size: 30px; font-weight: 800; letter-spacing: 1px; }
+  #hud-pos { top: 16px; left: 210px; font-size: 30px; font-weight: 800; }
+  #hud-times { top: 16px; left: 330px; font-size: 15px; line-height: 1.5; color: #a4b0be; }
+  #hud-times b { color: #f5f6fa; }
+  #hud-speedbox { right: 16px; bottom: 16px; text-align: right; padding: 8px 18px 12px; }
+  #hud-speed { font-size: 62px; font-weight: 900; line-height: 1; color: #ffd21f; }
+  #hud-speedbox .unit { font-size: 15px; color: #a4b0be; font-weight: 700; }
+  #nitro-bar { width: 190px; height: 10px; background: rgba(255,255,255,0.14);
+    border-radius: 5px; margin-top: 8px; overflow: hidden; }
+  #hud-nitro-fill { height: 100%; width: 60%; background: #22e6ff; border-radius: 5px; }
+  #nitro-label { font-size: 12px; letter-spacing: 2px; color: #a4b0be; margin-top: 4px; }
+  #minimap { position: absolute; right: 16px; top: 16px; width: 220px; height: 150px;
+    border: 1px solid rgba(34, 230, 255, 0.35); border-radius: 10px; }
+  #hud-msg { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%);
+    font-size: 68px; font-weight: 900; letter-spacing: 4px; color: #ffd21f; white-space: nowrap;
+    text-shadow: 0 0 24px rgba(255, 210, 31, 0.65), 0 4px 0 rgba(0,0,0,0.4); }
+  #mute-btn { position: absolute; left: 16px; bottom: 16px; pointer-events: auto;
+    background: rgba(8,12,20,0.66); color: #f5f6fa; border: 1px solid rgba(34,230,255,0.35);
+    border-radius: 10px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  #hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    font-size: 13px; color: #a4b0be; background: rgba(8,12,20,0.55);
+    padding: 6px 12px; border-radius: 8px; }
+
+  /* ---- overlays ---- */
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; background: rgba(4, 7, 14, 0.72); }
+  .panel { width: 640px; max-width: 92vw; background: #0b1220;
+    border: 1px solid rgba(34, 230, 255, 0.4); border-radius: 18px; padding: 28px 32px;
+    box-shadow: 0 0 60px rgba(34, 230, 255, 0.15); }
+  .panel h1 { font-size: 44px; font-weight: 900; letter-spacing: 2px; color: #ffd21f;
+    text-shadow: 0 0 22px rgba(255, 210, 31, 0.5); }
+  .panel h1 span { color: #22e6ff; }
+  .panel h2 { font-size: 30px; font-weight: 800; margin-bottom: 6px; }
+  .tagline { color: #a4b0be; margin: 6px 0 20px; font-size: 15px; }
+  .section-label { font-size: 12px; letter-spacing: 3px; color: #22e6ff;
+    font-weight: 700; margin: 16px 0 8px; }
+  #car-row { display: flex; gap: 10px; }
+  .car-card { flex: 1; text-align: left; background: #111a2c; color: #f5f6fa;
+    border: 2px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 12px;
+    cursor: pointer; font-family: inherit; }
+  .car-card.selected { border-color: #ffd21f; box-shadow: 0 0 16px rgba(255,210,31,0.35); }
+  .car-swatch { display: block; width: 100%; height: 14px; border-radius: 7px; margin-bottom: 8px; }
+  .car-name { display: block; font-size: 17px; font-weight: 800; }
+  .car-tag { display: block; font-size: 12px; color: #a4b0be; margin: 2px 0 6px; }
+  .car-stats { display: block; font-size: 12px; color: #22e6ff; }
+  .diff-row { display: flex; gap: 10px; }
+  .diff-row button { flex: 1; padding: 10px; font-size: 15px; font-weight: 700;
+    background: #111a2c; color: #f5f6fa; border: 2px solid rgba(255,255,255,0.12);
+    border-radius: 10px; cursor: pointer; font-family: inherit; }
+  .diff-row button.selected { border-color: #22e6ff; color: #22e6ff; }
+  .big-btn { display: block; width: 100%; margin-top: 22px; padding: 14px;
+    font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #0b1220;
+    background: #ffd21f; border: none; border-radius: 12px; cursor: pointer;
+    font-family: inherit; }
+  .big-btn:hover { background: #ffe45e; }
+  .ghost-btn { display: block; width: 100%; margin-top: 10px; padding: 11px;
+    font-size: 15px; font-weight: 700; color: #f5f6fa; background: transparent;
+    border: 1px solid rgba(255,255,255,0.3); border-radius: 12px; cursor: pointer;
+    font-family: inherit; }
+  .controls { margin-top: 18px; font-size: 13px; color: #a4b0be; line-height: 1.7; }
+  .controls b { color: #f5f6fa; }
+  .result-row { display: flex; align-items: center; gap: 10px; padding: 9px 4px;
+    border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 17px; }
+  .result-row.me { font-weight: 800; color: #ffd21f; }
+  .result-pos { width: 44px; font-weight: 800; }
+  .result-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .result-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .result-meta { margin-top: 14px; color: #a4b0be; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <div id="hud">
+    <div id="hud-lap" class="hud-box">LAP 1/3</div>
+    <div id="hud-pos" class="hud-box">P5/5</div>
+    <div id="hud-times" class="hud-box">LAP <b id="hud-time">--:--.---</b><br>BEST <b id="hud-best">--:--.---</b></div>
+    <canvas id="minimap" width="220" height="150"></canvas>
+    <div id="hud-speedbox" class="hud-box">
+      <span id="hud-speed">0</span> <span class="unit">km/h</span>
+      <div id="nitro-bar"><div id="hud-nitro-fill"></div></div>
+      <div id="nitro-label">NITRO — SHIFT</div>
+    </div>
+    <div id="hud-msg" class="hidden"></div>
+    <button id="mute-btn">🔊 Sound</button>
+    <div id="hint">↑↓ drive · ←→ steer · SPACE drift · SHIFT nitro · P pause · R restart</div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1>NEON COAST <span>GP</span></h1>
+      <p class="tagline">A top-down arcade racer on a neon coastline. 3 laps, 4 rivals, one chequered line.</p>
+      <div class="section-label">CHOOSE YOUR CAR</div>
+      <div id="car-row"></div>
+      <div class="section-label">DIFFICULTY</div>
+      <div class="diff-row">
+        <button data-diff="rookie">Rookie</button>
+        <button data-diff="pro" class="selected">Pro</button>
+        <button data-diff="ace">Ace</button>
+      </div>
+      <button id="start-btn" class="big-btn">START RACE</button>
+      <p class="controls"><b>↑ / W</b> accelerate · <b>↓ / S</b> brake &amp; reverse · <b>← → / A D</b> steer<br>
+      <b>SPACE</b> handbrake drift — drifting charges nitro · <b>SHIFT</b> nitro boost<br>
+      Drift the sweepers, mind the hairpin, stay on the asphalt. Checkpoints stop shortcuts.</p>
+    </div>
+  </div>
+
+  <div id="results" class="overlay hidden">
+    <div class="panel">
+      <h2>Race Results</h2>
+      <p class="tagline">Neon Coast GP — 3 laps</p>
+      <div id="results-body"></div>
+      <button id="again-btn" class="big-btn">RACE AGAIN</button>
+      <button id="menu-btn" class="ghost-btn">Back to menu</button>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="panel" style="width:420px;text-align:center;">
+      <h2>Paused</h2>
+      <p class="tagline">Take a breath. The coast will wait.</p>
+      <button id="resume-btn" class="big-btn">RESUME</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
